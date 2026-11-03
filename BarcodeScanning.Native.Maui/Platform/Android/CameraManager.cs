@@ -258,6 +258,9 @@ internal class CameraManager : IDisposable
 
     private void CameraStateObserverUpdate()
     {
+        if (_disposed)
+            return;
+
         _currentCameraInfo?.CameraState?.RemoveObserver(_cameraStateObserver);
         _currentCameraInfo = _cameraController?.CameraInfo;
         _currentCameraInfo?.CameraState?.ObserveForever(_cameraStateObserver);
