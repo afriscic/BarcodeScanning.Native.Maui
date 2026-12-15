@@ -21,17 +21,36 @@ public class BarcodeView : UIView
             if (connection is null)
                 return;
 
+            UIInterfaceOrientation interfaceOrientation;
+            if (OperatingSystem.IsIOSVersionAtLeast(16))
+            {
+                interfaceOrientation = Window?.WindowScene?.EffectiveGeometry.InterfaceOrientation ?? UIInterfaceOrientation.Portrait;
+            }
+            else
+            {
+                interfaceOrientation = Window?.WindowScene?.InterfaceOrientation ?? UIInterfaceOrientation.Portrait;
+            }
+
             if (OperatingSystem.IsIOSVersionAtLeast(17))
             {
-                var angle = _cameraManager?.RotationCoordinator?.VideoRotationAngleForHorizonLevelPreview ?? 0;
-                if (connection.IsVideoRotationAngleSupported(angle))
-                    connection.VideoRotationAngle = angle;
+                nfloat targetAngle = interfaceOrientation switch
+                {
+                    UIInterfaceOrientation.LandscapeRight => (nfloat)0,
+                    UIInterfaceOrientation.LandscapeLeft => (nfloat)180,
+                    UIInterfaceOrientation.PortraitUpsideDown => (nfloat)270,
+                    _ => (nfloat)90
+                };
+
+                if (connection.IsVideoRotationAngleSupported(targetAngle))
+                {
+                    connection.VideoRotationAngle = targetAngle;
+                }
             }
             else
             {
                 if (connection.SupportsVideoOrientation)
                 {
-                    connection.VideoOrientation = this.Window?.WindowScene?.InterfaceOrientation switch
+                    connection.VideoOrientation = interfaceOrientation switch
                     {
                         UIInterfaceOrientation.LandscapeLeft => AVCaptureVideoOrientation.LandscapeLeft,
                         UIInterfaceOrientation.PortraitUpsideDown => AVCaptureVideoOrientation.PortraitUpsideDown,
