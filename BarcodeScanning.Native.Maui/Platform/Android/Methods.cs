@@ -89,7 +89,7 @@ public static partial class Methods
             return;
 
         var data = (byte*)buffer.GetDirectBufferAddress();
-        if (data != null)
+        if (data is not null)
             InvertBytes(data, buffer.Capacity());
     }
 
