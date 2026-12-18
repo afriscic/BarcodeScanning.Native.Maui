@@ -7,6 +7,7 @@
 .env
 
 # User-specific files
+.serena/
 *.rsuser
 *.suo
 *.user

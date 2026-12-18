@@ -63,9 +63,6 @@
 		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModel.Ktx" Version="2.11.1" />
 		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModelSavedState" Version="2.11.1" />
 		<PackageReference Include="Xamarin.Google.Guava.ListenableFuture" Version="9999.0.0.1" />
-
-		<AndroidNativeLibrary Include="**\Android\Native\arm64-v8a\libInvertBytes.so" />
-		<AndroidNativeLibrary Include="**\Android\Native\armeabi-v7a\libInvertBytes.so" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(BarcodePlatform)' == 'windows'">

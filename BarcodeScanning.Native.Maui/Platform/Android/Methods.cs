@@ -2,8 +2,8 @@
 using Android.Graphics;
 using Android.Runtime;
 using Java.Net;
-using Java.Util;
-using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
 using Xamarin.Google.MLKit.Vision.Barcode.Common;
 using Xamarin.Google.MLKit.Vision.BarCode;
 using Xamarin.Google.MLKit.Vision.Common;
@@ -16,12 +16,6 @@ namespace BarcodeScanning;
 
 public static partial class Methods
 {
-    private static readonly bool neonSupported = IsNeonSupported();
-    private static readonly ParallelOptions parallelOptions = new()
-    {
-        MaxDegreeOfParallelism = Environment.ProcessorCount * 2
-    };
-    
     public static async Task<IReadOnlySet<BarcodeResult>> ScanFromImageAsync(byte[] imageArray)
         => await ProcessBitmapAsync(await BitmapFactory.DecodeByteArrayAsync(imageArray, 0, imageArray.Length));
     public static async Task<IReadOnlySet<BarcodeResult>> ScanFromImageAsync(FileResult file)
@@ -85,36 +79,63 @@ public static partial class Methods
         }
     }
 
-    [LibraryImport("libInvertBytes.so")]
-    private static partial int InvertBytes(IntPtr data, int length);
-
-    internal static void InvertLuminance(Image image)
+    internal static unsafe void InvertLuminance(Image image)
     {
-        var yBuffer = image.GetPlanes()?[0].Buffer;
-        if (yBuffer is null)
+        if (image.GetPlanes() is not [var luminance, ..])
             return;
 
-        if (yBuffer.IsDirect)
-        {
-            var data = yBuffer.GetDirectBufferAddress();
-            var length = yBuffer.Capacity();
+        var buffer = luminance.Buffer;
+        if (buffer is null || !buffer.IsDirect || buffer.IsReadOnly)
+            return;
 
-            if (!neonSupported || InvertBytes(data, length) != 0)
+        var data = (byte*)buffer.GetDirectBufferAddress();
+        if (data != null)
+            InvertBytes(data, buffer.Capacity());
+    }
+
+    private static unsafe void InvertBytes(byte* data, int length)
+    {
+        if (length < 16)
+        {
+            for (int j = 0; j < length; j++)
+                data[j] = (byte)~data[j];
+            return;
+        }
+
+        // Capture the last 16 bytes before the loops modify them
+        var tail = Vector128.Load(data + length - 16);
+        int i = 0;
+
+        if (AdvSimd.Arm64.IsSupported)
+        {
+            for (; i <= length - 64; i += 64)
             {
-                unsafe
-                {
-                    var dataPtr = (ulong*)data; 
-                    Parallel.For(0, length >> 3, parallelOptions, (i) => dataPtr[i] = ~dataPtr[i]);
-                }
+                var (a, b) = AdvSimd.Arm64.LoadPairVector128(data + i);
+                var (c, d) = AdvSimd.Arm64.LoadPairVector128(data + i + 32);
+
+                AdvSimd.Arm64.StorePair(data + i, ~a, ~b);
+                AdvSimd.Arm64.StorePair(data + i + 32, ~c, ~d);
             }
         }
         else
         {
-            using var bits = BitSet.ValueOf(yBuffer);
-            bits?.Flip(0, bits.Length());
-            yBuffer.Rewind();
-            yBuffer.Put(bits?.ToByteArray() ?? []);
+            // Portable path (x86 emulator, 32-bit ARM, etc.)
+            for (; i <= length - 64; i += 64)
+            {
+                (~Vector128.Load(data + i)).Store(data + i);
+                (~Vector128.Load(data + i + 16)).Store(data + i + 16);
+                (~Vector128.Load(data + i + 32)).Store(data + i + 32);
+                (~Vector128.Load(data + i + 48)).Store(data + i + 48);
+            }
         }
+
+        // Remaining full 16-byte blocks
+        for (; i <= length - 16; i += 16)
+            (~Vector128.Load(data + i)).Store(data + i);
+
+        // Overlapping store of the inverse of the ORIGINAL last 16 bytes,
+        // which covers the 0-15 byte remainder without a scalar loop
+        (~tail).Store(data + length - 16);
     }
 
     internal static BarcodeTypes ConvertBarcodeResultTypes(int barcodeValueType)
@@ -182,18 +203,5 @@ public static partial class Methods
             CaptureQuality.Highest => new Size(3840, 2160),
             _ => new Size(1280, 720)
         };
-    }
-
-    private static bool IsNeonSupported()
-    {
-        try
-        {
-            var info = File.ReadAllText("/proc/cpuinfo");
-            return info.Contains("neon") || info.Contains("asimd");
-        }
-        catch (Exception)
-        {
-            return false;
-        }
     }
 }
