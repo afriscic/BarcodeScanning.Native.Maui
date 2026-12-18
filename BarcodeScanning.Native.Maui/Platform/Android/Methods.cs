@@ -102,7 +102,6 @@ public static partial class Methods
             return;
         }
 
-        // Capture the last 16 bytes before the loops modify them
         var tail = Vector128.Load(data + length - 16);
         int i = 0;
 
@@ -119,7 +118,6 @@ public static partial class Methods
         }
         else
         {
-            // Portable path (x86 emulator, 32-bit ARM, etc.)
             for (; i <= length - 64; i += 64)
             {
                 (~Vector128.Load(data + i)).Store(data + i);
@@ -129,12 +127,9 @@ public static partial class Methods
             }
         }
 
-        // Remaining full 16-byte blocks
         for (; i <= length - 16; i += 16)
             (~Vector128.Load(data + i)).Store(data + i);
 
-        // Overlapping store of the inverse of the ORIGINAL last 16 bytes,
-        // which covers the 0-15 byte remainder without a scalar loop
         (~tail).Store(data + length - 16);
     }
 

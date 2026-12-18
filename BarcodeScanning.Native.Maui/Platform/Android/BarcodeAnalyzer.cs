@@ -71,30 +71,32 @@ internal class BarcodeAnalyzer : Java.Lang.Object, ImageAnalysis.IAnalyzer
 
             using var inputImage = InputImage.FromMediaImage(proxy.Image, 0);
             using var task  = _barcodeScanner.Process(inputImage);
-            var result = TasksClass.Await(task);
+            using var result = TasksClass.Await(task);
 
-            Java.Lang.Object? invertedResult = null;
+            _barcodeResults.Clear();
+            AddResultToSet(result);
+
+            PlatformImage? image = null;
+            if (_cameraManager.CameraView.ForceFrameCapture || (_cameraManager.CameraView.CaptureNextFrame && _barcodeResults.Count > 0))
+                image = new PlatformImage(proxy.ToBitmap());
+
             if (_cameraManager.CameraView.ForceInverted)
             {
                 Methods.InvertLuminance(proxy.Image);
                 using var invertedImage = InputImage.FromMediaImage(proxy.Image, 0);
                 using var invertedTask = _barcodeScanner.Process(invertedImage);
-                invertedResult = TasksClass.Await(invertedTask);
+                using var invertedResult = TasksClass.Await(invertedTask);
+
+                AddResultToSet(invertedResult);
+
+                if (_cameraManager.CameraView.CaptureNextFrame && _barcodeResults.Count > 0 && image is null)
+                {
+                    Methods.InvertLuminance(proxy.Image);
+                    image = new PlatformImage(proxy.ToBitmap());
+                }
             }
 
-            _barcodeResults.Clear();
-            
-            AddResultToSet(result);
-            AddResultToSet(invertedResult);
-
-            PlatformImage? image = null;
-            if (_cameraManager.CameraView.ForceFrameCapture || (_cameraManager.CameraView.CaptureNextFrame && _barcodeResults.Count > 0))
-                image = new PlatformImage(proxy.ToBitmap());
-            
             _cameraManager.CameraView.DetectionFinished(_barcodeResults, image);
-
-            result?.Dispose();
-            invertedResult?.Dispose();
         }
         catch (Exception ex)
         {

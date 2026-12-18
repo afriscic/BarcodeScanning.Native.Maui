@@ -401,7 +401,10 @@ public partial class CameraView : View
             lock (_poolingLock)
             {
                 if (PoolingInterval > 0)
+                {
                     TriggerOnDetectionFinished(_pooledResults, lastImage);
+                    lastImage = null;
+                }
             }
         }
         catch (Exception ex)
