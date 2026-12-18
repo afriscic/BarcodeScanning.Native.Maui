@@ -14,11 +14,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version:
-            10.0.x
+          dotnet-version: 11.0.101
+
+      - name: Select JDK 21
+        run: |
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" >> $env:GITHUB_ENV
+          "$env:JAVA_HOME_21_X64\bin" >> $env:GITHUB_PATH
 
       - name: Install MAUI workload
-        run: dotnet workload install maui
+        run: dotnet workload install maui --version 11.0.101.2
 
       - name: Build
         run: dotnet build BarcodeScanning.Native.Maui/BarcodeScanning.Native.Maui.csproj -c Release

@@ -26,7 +26,7 @@ internal class BarcodeAnalyzer : AVCaptureVideoDataOutputSampleBufferDelegate
         _detectBarcodesRequest = new VNDetectBarcodesRequest((request, error) => 
         {
             if (error is null)
-                _result = request.GetResults<VNBarcodeObservation>();
+                _result = request.GetResults<VNBarcodeObservation>() ?? [];
             else
                 _result = [];
         });

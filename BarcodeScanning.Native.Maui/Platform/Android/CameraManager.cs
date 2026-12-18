@@ -27,17 +27,17 @@ internal class CameraManager : IDisposable
 
     internal CameraState? OpenedCameraState { get; set; }
 
-    private readonly BarcodeAnalyzer? _barcodeAnalyzer;
+    private readonly BarcodeAnalyzer _barcodeAnalyzer;
     private readonly BarcodeView? _barcodeView;
     private readonly CameraView? _cameraView;
     private readonly Context? _context;
-    private readonly IExecutorService? _analyzerExecutor;
+    private readonly IExecutorService _analyzerExecutor;
     private readonly ImageView? _imageView;
     private readonly LifecycleCameraController? _cameraController;
     private readonly ILifecycleOwner? _lifecycleOwner;
     private readonly PreviewView? _previewView;
     private readonly RelativeLayout? _relativeLayout;
-    private readonly CameraStateObserver? _cameraStateObserver;
+    private readonly CameraStateObserver _cameraStateObserver;
 
     private ICameraInfo? _currentCameraInfo;
 
@@ -48,18 +48,11 @@ internal class CameraManager : IDisposable
         _context = context;
         _cameraView = cameraView;
 
-        ILifecycleOwner? owner = null;
-        if (_context is ILifecycleOwner)
-            owner = _context as ILifecycleOwner;
-        else if ((_context as ContextWrapper)?.BaseContext is ILifecycleOwner)
-            owner = (_context as ContextWrapper)?.BaseContext as ILifecycleOwner;
-        else if (Platform.CurrentActivity is ILifecycleOwner)
-            owner = Platform.CurrentActivity as ILifecycleOwner;
-        
-        var executor = Executors.NewSingleThreadExecutor();
-
-        _lifecycleOwner = owner;
-        _analyzerExecutor = executor;
+        _lifecycleOwner = context as ILifecycleOwner
+            ?? (context as ContextWrapper)?.BaseContext as ILifecycleOwner
+            ?? Platform.CurrentActivity as ILifecycleOwner;
+        _analyzerExecutor = Executors.NewSingleThreadExecutor()
+            ?? throw new InvalidOperationException("Could not create the camera analysis executor.");
 
         _barcodeAnalyzer = new BarcodeAnalyzer(this);
 
@@ -78,8 +71,8 @@ internal class CameraManager : IDisposable
             LayoutParameters = new RelativeLayout.LayoutParams(LayoutParams.MatchParent, LayoutParams.MatchParent)
         };
         _previewView.SetBackgroundColor(_cameraView?.BackgroundColor?.ToPlatform() ?? Color.Transparent);
-        _previewView.SetImplementationMode(PreviewView.ImplementationMode.Compatible);
-        _previewView.SetScaleType(PreviewView.ScaleType.FillCenter);
+        _previewView.SetImplementationMode(PreviewView.ImplementationMode.Compatible!);
+        _previewView.SetScaleType(PreviewView.ScaleType.FillCenter!);
         
         using var layoutParams = new RelativeLayout.LayoutParams(LayoutParams.WrapContent, LayoutParams.WrapContent);
         layoutParams.AddRule(LayoutRules.CenterInParent);
@@ -110,6 +103,8 @@ internal class CameraManager : IDisposable
 
     internal void Start()
     {
+        var owner = _lifecycleOwner ?? Platform.CurrentActivity as ILifecycleOwner
+            ?? throw new InvalidOperationException("CameraX requires an Android lifecycle owner.");
         _previewView?.Controller = null;
 
         for (int i = 0; i < _previewView?.ChildCount; i++)
@@ -136,7 +131,7 @@ internal class CameraManager : IDisposable
         UpdateSymbologies();
         UpdateTorch();
 
-        _cameraController?.BindToLifecycle(_lifecycleOwner);
+        _cameraController?.BindToLifecycle(owner);
         _previewView?.Controller = _cameraController;
     }
 
@@ -194,7 +189,7 @@ internal class CameraManager : IDisposable
 
     internal void UpdateSymbologies()
     {
-        _barcodeAnalyzer?.UpdateSymbologies();
+        _barcodeAnalyzer.UpdateSymbologies();
     }
 
     internal void UpdateTapToFocus() 
@@ -295,8 +290,8 @@ internal class CameraManager : IDisposable
         _previewView?.Dispose();
         _cameraController?.Dispose();
         _currentCameraInfo?.Dispose();
-        _cameraStateObserver?.Dispose();
-        _barcodeAnalyzer?.Dispose();
-        _analyzerExecutor?.Dispose();
+        _cameraStateObserver.Dispose();
+        _barcodeAnalyzer.Dispose();
+        _analyzerExecutor.Dispose();
     }
 }

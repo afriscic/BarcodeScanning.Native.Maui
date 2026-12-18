@@ -25,7 +25,7 @@ public static partial class Methods
         VNBarcodeObservation[] observations = [];
         using var barcodeRequest = new VNDetectBarcodesRequest((request, error) => {
             if (error is null)
-                observations = request.GetResults<VNBarcodeObservation>();
+                observations = request.GetResults<VNBarcodeObservation>() ?? [];
         });
         using var handler = new VNImageRequestHandler(image.CGImage, new NSDictionary());
         await Task.Run(() => handler.Perform([barcodeRequest], out _));

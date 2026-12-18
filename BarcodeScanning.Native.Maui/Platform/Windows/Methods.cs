@@ -36,7 +36,28 @@ public static partial class Methods
         var decoder = await BitmapDecoder.CreateAsync(stream);
         using var softwareBitmap = await decoder.GetSoftwareBitmapAsync();
 
-        using var barcodeBitmap = 
+        using var barcodeReader = new BarcodeReader
+        {
+            TryHarder = true,
+            TryRotate = true,
+            TryDownscale = true,
+            TryInvert = true,
+            IsPure = false,
+            TextMode = TextMode.Plain
+        };
+
+        var results = new HashSet<BarcodeResult>();
+        foreach (var barcode in ReadBarcodes(barcodeReader, softwareBitmap))
+        {
+            using (barcode)
+                results.Add(barcode.AsBarcodeResult());
+        }
+        return results;
+    }
+
+    internal static unsafe Barcode[] ReadBarcodes(BarcodeReader reader, SoftwareBitmap softwareBitmap)
+    {
+        using var barcodeBitmap =
                 softwareBitmap.BitmapPixelFormat is
                     BitmapPixelFormat.Bgra8 or
                     BitmapPixelFormat.Rgba8 or
@@ -48,25 +69,13 @@ public static partial class Methods
         using var buffer = bitmap.LockBuffer(BitmapBufferAccessMode.Read);
         using var reference = buffer.CreateReference();
 
-        var barcodeReader = new BarcodeReader
-        {
-            TryHarder = true,
-            TryRotate = true,
-            TryDownscale = true,
-            TryInvert = true,
-            IsPure = false,
-            TextMode = TextMode.Plain
-        };
+        var plane = buffer.GetPlaneDescription(0);
+        ((IMemoryBufferByteAccess)reference).GetBuffer(out byte* data, out uint capacity);
+        if (data == null || (uint)plane.StartIndex >= capacity)
+            throw new InvalidDataException("Invalid bitmap plane offset or buffer.");
 
-        Barcode[] barcodes = [];
-        unsafe
-        {
-            ((IMemoryBufferByteAccess)reference).GetBuffer(out byte* dataInBytes, out _);
-            var iv = new ImageView(new IntPtr(dataInBytes), bitmap.PixelWidth, bitmap.PixelHeight, ConvertImageFormats(bitmap.BitmapPixelFormat));
-            barcodes = barcodeReader.From(iv);
-        }
-
-        return barcodes.Select(s => s.AsBarcodeResult()).ToHashSet();
+        return reader.Read((IntPtr)(data + plane.StartIndex), checked((int)(capacity - plane.StartIndex)),
+            bitmap.PixelWidth, bitmap.PixelHeight, ConvertImageFormats(bitmap.BitmapPixelFormat), plane.Stride);
     }
 
     internal static ZXingCpp.BarcodeFormats ConvertBarcodeFormats(BarcodeFormats barcodeFormats)
@@ -200,7 +209,7 @@ public static partial class Methods
         return BarcodeFormats.None;
     }
 
-    internal static ZXingCpp.ImageFormat ConvertImageFormats(BitmapPixelFormat pixelFormat)
+    private static ZXingCpp.ImageFormat ConvertImageFormats(BitmapPixelFormat pixelFormat)
     {
         return pixelFormat switch
         {

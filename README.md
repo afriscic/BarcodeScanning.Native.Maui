@@ -6,6 +6,10 @@ Barcode scanning library based on native platform APIs for barcode detection:
 
 This library was inspired by existing MAUI barcode scanning libraries: [BarcodeScanner.Mobile](https://github.com/JimmyPun610/BarcodeScanner.Mobile) & [Zxing.Net.MAUI](https://github.com/Redth/ZXing.Net.Maui), but comes with many code improvements and uses native ML APIs on both Android and iOS/macOS.
 
+## Compatibility
+
+Version 4 targets .NET 11 and .NET MAUI 11. Use the 3.x line for .NET 10. The platform targets support Android API 24+, iOS 15.1+, Mac Catalyst 17.0+ and Windows 10 build 17763+. The generic .NET target is for shared code only. Scanning requires a platform target.
+
 ## Key features
 1. Uses native APIs for maximal performance and barcode readability,
 2. Optimized for continuous scanning,

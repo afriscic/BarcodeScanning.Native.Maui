@@ -255,39 +255,19 @@ internal partial class CameraManager : IDisposable
             using var softwareBitmap = frame?.VideoMediaFrame?.SoftwareBitmap;
 
             ArgumentNullException.ThrowIfNull(softwareBitmap);
-            ArgumentNullException.ThrowIfNull(_barcodeReader);
-
-            using var barcodeBitmap = 
-                softwareBitmap.BitmapPixelFormat is
-                    BitmapPixelFormat.Bgra8 or
-                    BitmapPixelFormat.Rgba8 or
-                    BitmapPixelFormat.Gray8
-                        ? null
-                        : SoftwareBitmap.Convert(softwareBitmap, BitmapPixelFormat.Gray8);
-            var bitmap = barcodeBitmap ?? softwareBitmap;
-
-            using var buffer = bitmap.LockBuffer(BitmapBufferAccessMode.Read);
-            using var reference = buffer.CreateReference();
-
-            _barcodeReader.TryInvert = _cameraView?.ForceInverted ?? false;
-
-            Barcode[] barcodes = [];
-            unsafe
-            {
-                ((Methods.IMemoryBufferByteAccess)reference).GetBuffer(out byte* dataInBytes, out _);
-                var iv = new ImageView(new IntPtr(dataInBytes), bitmap.PixelWidth, bitmap.PixelHeight, Methods.ConvertImageFormats(bitmap.BitmapPixelFormat));
-                barcodes = _barcodeReader.From(iv);
-            }
-
-            var imageSize = new Size(bitmap.PixelWidth, bitmap.PixelHeight);
-
             ArgumentNullException.ThrowIfNull(_cameraView);
+
+            _barcodeReader.TryInvert = _cameraView.ForceInverted;
+            var barcodes = Methods.ReadBarcodes(_barcodeReader, softwareBitmap);
+            var imageSize = new Size(softwareBitmap.PixelWidth, softwareBitmap.PixelHeight);
+
             _barcodeResults.Clear();
             lock (_previewRectLock)
             {
                 foreach (var barcode in barcodes)
                 {
-                    var barcodeResult = barcode.AsBarcodeResult(imageSize, _previewRect.Size);
+                    using var result = barcode;
+                    var barcodeResult = result.AsBarcodeResult(imageSize, _previewRect.Size);
 
                     if (_cameraView.AimMode && !barcodeResult.PreviewBoundingBox.Contains(_previewRect.Center))
                         continue;
@@ -371,7 +351,7 @@ internal partial class CameraManager : IDisposable
 
         focusControl.Configure(focusSettings);
         await regionsOfInterestControl.ClearRegionsAsync();
-        await regionsOfInterestControl.SetRegionsAsync([regionOfInterest]);
+        await regionsOfInterestControl.SetRegionsAsync(new[] { regionOfInterest });
         await focusControl.FocusAsync();
     }
 
@@ -463,6 +443,7 @@ internal partial class CameraManager : IDisposable
                 }
                 finally
                 {
+                    _barcodeReader.Dispose();
                     _mediaCaptureLock?.Dispose();
                 }
             });

@@ -31,32 +31,40 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.101
+
+      - name: Select JDK 21
+        run: |
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" >> $env:GITHUB_ENV
+          "$env:JAVA_HOME_21_X64\bin" >> $env:GITHUB_PATH
 
       - name: Install MAUI workload
-        run: dotnet workload install maui
-      
-      - name: Build generic .NET library
+        run: dotnet workload install maui --version 11.0.101.2
+
+      - name: Build all library targets
         run: >
           dotnet build BarcodeScanning.Native.Maui/BarcodeScanning.Native.Maui.csproj --configuration Release
+
+      - name: Verify NuGet packaging
+        run: dotnet pack BarcodeScanning.Native.Maui/BarcodeScanning.Native.Maui.csproj -c Release --no-build
 
       - name: Build sample app Windows
         run: >
           dotnet build BarcodeScanning.Test/BarcodeScanning.Test.csproj
           --configuration Release
-          --framework net10.0-windows10.0.19041.0
-          -p:TargetFrameworks=net10.0-windows10.0.19041.0
-        
+          --framework net11.0-windows10.0.19041.0
+          -p:TargetFrameworks=net11.0-windows10.0.19041.0
+
       - name: Build sample app Android
         run: >
           dotnet build BarcodeScanning.Test/BarcodeScanning.Test.csproj
           --configuration Release
-          --framework net10.0-android
-          -p:TargetFrameworks=net10.0-android
+          --framework net11.0-android
+          -p:TargetFrameworks=net11.0-android
 
   apple:
     name: iOS and Mac Catalyst
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - name: Checkout repository
@@ -65,28 +73,28 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.302
+          dotnet-version: 11.0.101
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 27.3
         run: |
-          sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+          sudo xcode-select --switch /Applications/Xcode_27.3.app/Contents/Developer
           xcodebuild -version
 
       - name: Install MAUI workloads
-        run: dotnet workload install maui-ios maui-maccatalyst --version 10.0.302.0
+        run: dotnet workload install maui-ios maui-maccatalyst --version 11.0.101.2
 
       - name: Build sample app iOS
         run: >
           dotnet build BarcodeScanning.Test/BarcodeScanning.Test.csproj
           --configuration Release
-          --framework net10.0-ios
-          -p:TargetFrameworks=net10.0-ios
+          --framework net11.0-ios
+          -p:TargetFrameworks=net11.0-ios
           -p:RuntimeIdentifier=iossimulator-arm64
 
       - name: Build sample app Mac Catalyst
         run: >
           dotnet build BarcodeScanning.Test/BarcodeScanning.Test.csproj
           --configuration Release
-          --framework net10.0-maccatalyst
-          -p:TargetFrameworks=net10.0-maccatalyst
+          --framework net11.0-maccatalyst
+          -p:TargetFrameworks=net11.0-maccatalyst
           -p:RuntimeIdentifier=maccatalyst-arm64

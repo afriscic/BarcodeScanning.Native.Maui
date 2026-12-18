@@ -7,7 +7,7 @@ public partial class MainPage : ContentPage
 		InitializeComponent();
 	}
 
-	private async void OpenScanPageClicked(object sender, EventArgs e)
+	private async void OpenScanPageClicked(object? sender, EventArgs e)
 	{
 		await Shell.Current.GoToAsync(nameof(ScanPage));
 	}

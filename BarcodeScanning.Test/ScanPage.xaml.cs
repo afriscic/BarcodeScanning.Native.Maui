@@ -36,23 +36,23 @@ namespace BarcodeScanning.Test
             //Barcode.CameraEnabled = false;
         }
 
-        private void ContentPage_Unloaded(object sender, EventArgs e)
+        private void ContentPage_Unloaded(object? sender, EventArgs e)
         {
             //Barcode.Handler?.DisconnectHandler();
         }
 
-        private void CameraView_OnDetectionFinished(object sender, OnDetectionFinishedEventArg e)
+        private void CameraView_OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)
         {
             _drawable.barcodeResults = e.BarcodeResults;
             Graphics.Invalidate();
         }
         
-        private async void BackButton_Clicked(object sender, EventArgs e)
+        private async void BackButton_Clicked(object? sender, EventArgs e)
         {
             await Shell.Current.GoToAsync("..");
         }
 
-        private void CameraButton_Clicked(object sender, EventArgs e)
+        private void CameraButton_Clicked(object? sender, EventArgs e)
         {
             if (Barcode.CameraFacing == CameraFacing.Back)
                 Barcode.CameraFacing = CameraFacing.Front;
@@ -60,7 +60,7 @@ namespace BarcodeScanning.Test
                 Barcode.CameraFacing = CameraFacing.Back;
         }
 
-        private void TorchButton_Clicked(object sender, EventArgs e)
+        private void TorchButton_Clicked(object? sender, EventArgs e)
         {
             if (Barcode.TorchOn)
                 Barcode.TorchOn = false;
@@ -68,7 +68,7 @@ namespace BarcodeScanning.Test
                 Barcode.TorchOn = true;
         }
 
-        private void VibrateButton_Clicked(object sender, EventArgs e)
+        private void VibrateButton_Clicked(object? sender, EventArgs e)
         {
             if (Barcode.VibrationOnDetected)
                 Barcode.VibrationOnDetected = false;
@@ -76,7 +76,7 @@ namespace BarcodeScanning.Test
                 Barcode.VibrationOnDetected = true;
         }
 
-        private void PauseButton_Clicked(object sender, EventArgs e)
+        private void PauseButton_Clicked(object? sender, EventArgs e)
         {
             if (Barcode.PauseScanning)
                 Barcode.PauseScanning = false;
@@ -84,10 +84,9 @@ namespace BarcodeScanning.Test
                 Barcode.PauseScanning = true;
         }
 
-        private void Quality_SelectedIndexChanged(object sender, EventArgs e)
+        private void Quality_SelectedIndexChanged(object? sender, EventArgs e)
         {
-            var picker = (Picker)sender;
-            if(picker.SelectedIndex > -1 && picker.SelectedIndex < 5)
+            if (sender is Picker picker && picker.SelectedIndex >= 0 && picker.SelectedIndex < qualitys.Count)
                 Barcode.CaptureQuality = (CaptureQuality)picker.SelectedIndex;
         }
 
