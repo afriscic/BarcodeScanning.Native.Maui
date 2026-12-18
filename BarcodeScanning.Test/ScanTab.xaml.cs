@@ -6,6 +6,7 @@ namespace BarcodeScanning.Test
     {
         private readonly BarcodeDrawable _drawable = new();
         private readonly List<string> qualitys = new();
+        private int _appearance;
 
         public ScanTab()
         {
@@ -25,16 +26,17 @@ namespace BarcodeScanning.Test
 
         protected override async void OnAppearing()
         {
-            await Methods.AskForRequiredPermissionAsync();
             base.OnAppearing();
-
-            Barcode.CameraEnabled = true;
+            var appearance = ++_appearance;
+            if (await Methods.AskForRequiredPermissionAsync() && appearance == _appearance)
+                Barcode.CameraEnabled = true;
         }
 
         protected override void OnDisappearing()
         {
-            base.OnDisappearing();
+            _appearance++;
             Barcode.CameraEnabled = false;
+            base.OnDisappearing();
         }
 
         private void CameraView_OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)

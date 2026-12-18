@@ -40,6 +40,8 @@ internal class CameraManager : IDisposable
     private readonly CameraStateObserver _cameraStateObserver;
 
     private ICameraInfo? _currentCameraInfo;
+    private bool _disposed;
+    private int _previewVersion;
 
     private const int aimRadius = 25;
 
@@ -103,6 +105,10 @@ internal class CameraManager : IDisposable
 
     internal void Start()
     {
+        if (!CanUseCamera)
+            return;
+
+        _previewVersion++;
         var owner = _lifecycleOwner ?? Platform.CurrentActivity as ILifecycleOwner
             ?? throw new InvalidOperationException("CameraX requires an Android lifecycle owner.");
         _previewView?.Controller = null;
@@ -137,6 +143,7 @@ internal class CameraManager : IDisposable
 
     internal void Stop()
     {
+        _previewVersion++;
         _cameraController?.Unbind();
         
         _currentCameraInfo?.CameraState?.RemoveObserver(_cameraStateObserver);
@@ -244,8 +251,14 @@ internal class CameraManager : IDisposable
             return null;
     }
 
+    private bool CanUseCamera => !_disposed && _cameraView?.CameraEnabled == true
+        && _cameraController is { Handle: not 0 } && _previewView is { Handle: not 0 };
+
     private void CameraStateObserverUpdate()
     {
+        if (!CanUseCamera)
+            return;
+
         _currentCameraInfo?.CameraState?.RemoveObserver(_cameraStateObserver);
         _currentCameraInfo = _cameraController?.CameraInfo;
         _currentCameraInfo?.CameraState?.ObserveForever(_cameraStateObserver);
@@ -253,12 +266,16 @@ internal class CameraManager : IDisposable
 
     private async void MainDisplayInfoChangedAsync(object? sender, DisplayInfoChangedEventArgs e)
     {
-        if (OpenedCameraState?.GetType() == CameraState.Type.Open)
-        {
-            _previewView?.Controller = null;
-            await Task.Delay(100);
+        if (!CanUseCamera || OpenedCameraState?.GetType() != CameraState.Type.Open)
+            return;
+
+        var version = ++_previewVersion;
+        _previewView?.Controller = null;
+        await Task.Delay(100);
+
+        // A stop, restart or newer rotation supersedes the pending refresh.
+        if (version == _previewVersion && CanUseCamera)
             _previewView?.Controller = _cameraController;
-        }
     }
 
     public void Dispose()
@@ -269,9 +286,10 @@ internal class CameraManager : IDisposable
 
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposing)
+        if (!disposing || _disposed)
             return;
-            
+
+        _disposed = true;
         Stop();
 
         DeviceDisplay.Current.MainDisplayInfoChanged -= MainDisplayInfoChangedAsync;

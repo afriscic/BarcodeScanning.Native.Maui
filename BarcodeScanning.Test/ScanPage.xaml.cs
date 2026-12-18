@@ -4,6 +4,7 @@ namespace BarcodeScanning.Test
     {
         private readonly BarcodeDrawable _drawable = new();
         private readonly List<string> qualitys = new();
+        private int _appearance;
 
         public ScanPage()
         {
@@ -19,26 +20,23 @@ namespace BarcodeScanning.Test
             Quality.ItemsSource = qualitys;
             if (DeviceInfo.Platform != DevicePlatform.MacCatalyst)
                 Quality.Title = "Quality";
+
+            Graphics.Drawable = _drawable;
         }
 
         protected override async void OnAppearing()
         {
-            await Methods.AskForRequiredPermissionAsync();
             base.OnAppearing();
-
-            Barcode.CameraEnabled = true;
-            Graphics.Drawable = _drawable;
+            var appearance = ++_appearance;
+            if (await Methods.AskForRequiredPermissionAsync() && appearance == _appearance)
+                Barcode.CameraEnabled = true;
         }
 
         protected override void OnDisappearing()
         {
+            _appearance++;
+            Barcode.CameraEnabled = false;
             base.OnDisappearing();
-            //Barcode.CameraEnabled = false;
-        }
-
-        private void ContentPage_Unloaded(object? sender, EventArgs e)
-        {
-            //Barcode.Handler?.DisconnectHandler();
         }
 
         private void CameraView_OnDetectionFinished(object? sender, OnDetectionFinishedEventArg e)

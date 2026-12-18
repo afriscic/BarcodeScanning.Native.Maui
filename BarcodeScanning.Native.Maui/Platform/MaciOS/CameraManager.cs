@@ -31,6 +31,7 @@ internal class CameraManager : IDisposable
     private AVCaptureDevice? _captureDevice;
     private AVCaptureInput? _captureInput;
     private AVCaptureDeviceRotationCoordinator? _rotationCoordinator;
+    private bool _disposed;
 
     private const int aimRadius = 8;
 
@@ -76,17 +77,21 @@ internal class CameraManager : IDisposable
     }
 
     internal void Start()
-{ 
+    {
+        if (_disposed || _cameraView?.CameraEnabled != true)
+            return;
+
         UpdateCamera();
 
         _dispatchQueue?.DispatchBarrierAsync(() =>
-        {   
+        {
+            if (_disposed || _captureInput is null)
+                return;
+
             if (_captureSession?.Running == true)
                 _captureSession?.StopRunning();
 
             SetMultitaskingCameraAccess();
-
-            _captureSession?.StartRunning();
 
             if (_captureSession is not null &&
                 _videoDataOutput is not null &&
@@ -102,6 +107,7 @@ internal class CameraManager : IDisposable
             _videoDataOutput?.SetSampleBufferDelegate(_barcodeAnalyzer, _cameraQueue);
 
             UpdateSymbologies();
+            _captureSession?.StartRunning();
             UpdateTorch();
             UpdateZoomFactor();
 
@@ -114,8 +120,11 @@ internal class CameraManager : IDisposable
         if (_captureDevice is not null && _captureDevice.TorchActive)
             DeviceLock(() => _captureDevice.TorchMode = AVCaptureTorchMode.Off);
 
-        if (_captureSession?.Running == true)
-            _dispatchQueue?.DispatchBarrierAsync(() => _captureSession?.StopRunning());
+        _dispatchQueue?.DispatchBarrierAsync(() =>
+        {
+            if (_captureSession?.Running == true)
+                _captureSession.StopRunning();
+        });
     }
 
     internal void UpdateAimMode()
@@ -133,6 +142,9 @@ internal class CameraManager : IDisposable
 
     internal void UpdateCamera()
     {
+        if (_disposed || _cameraView?.CameraEnabled != true)
+            return;
+
         _dispatchQueue?.DispatchBarrierAsync(() =>
         {
             AVCaptureDevice? newDevice = null;
@@ -149,38 +161,59 @@ internal class CameraManager : IDisposable
             }
             newDevice ??= AVCaptureDevice.GetDefaultDevice(AVMediaTypes.Video);
 
-            if (newDevice is null || _captureDevice == newDevice)
+            if (newDevice is null || _captureSession is null || _captureDevice == newDevice)
                 return;
 
-            _captureSession?.BeginConfiguration();
+            // Only cache a camera after attaching its input, so a failed start can be retried.
+            var input = AVCaptureDeviceInput.FromDevice(newDevice);
+            if (input is null)
+                return;
 
-            if (_captureSession is not null && _captureInput is not null && _captureSession.Inputs.Contains(_captureInput))
-                _captureSession.RemoveInput(_captureInput);
-
-            _captureInput?.Dispose();
-            _captureDevice?.Dispose();
-            _rotationCoordinator?.Dispose();
-
-            _captureDevice = newDevice;
-
-            if (_captureDevice is not null)
+            _captureSession.BeginConfiguration();
+            try
             {
-                _captureInput = AVCaptureDeviceInput.FromDevice(_captureDevice);
+                if (_captureInput is not null && _captureSession.Inputs.Contains(_captureInput))
+                    _captureSession.RemoveInput(_captureInput);
 
-                if (_captureInput is not null && _captureSession is not null && _captureSession.CanAddInput(_captureInput))
-                    _captureSession.AddInput(_captureInput);
-                
-                if (OperatingSystem.IsIOSVersionAtLeast(17))
-                    _rotationCoordinator = new AVCaptureDeviceRotationCoordinator(_captureDevice, _previewLayer);
+                if (!_captureSession.CanAddInput(input))
+                {
+                    input.Dispose();
+                    if (_captureInput is not null && _captureSession.CanAddInput(_captureInput))
+                        _captureSession.AddInput(_captureInput);
+                    else
+                        ClearCamera();
+                    return;
+                }
+
+                _captureSession.AddInput(input);
+                _captureSession.SessionPreset = Methods.GetBestSupportedPreset(_captureSession, _cameraView?.CaptureQuality ?? CaptureQuality.Medium);
             }
-            _captureSession?.CommitConfiguration();
+            finally
+            {
+                _captureSession.CommitConfiguration();
+            }
+
+            ClearCamera();
+            _captureDevice = newDevice;
+            _captureInput = input;
+            if (OperatingSystem.IsIOSVersionAtLeast(17))
+                _rotationCoordinator = new AVCaptureDeviceRotationCoordinator(_captureDevice, _previewLayer);
 
             UpdateZoomFactor();
             ResetFocus();
-            UpdateResolution();
         });
     }
     
+    private void ClearCamera()
+    {
+        _rotationCoordinator?.Dispose();
+        _rotationCoordinator = null;
+        _captureInput?.Dispose();
+        _captureInput = null;
+        _captureDevice?.Dispose();
+        _captureDevice = null;
+    }
+
     internal void UpdateCameraEnabled()
     {
         if (_cameraView?.CameraEnabled == true)
@@ -336,9 +369,10 @@ internal class CameraManager : IDisposable
 
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposing)
+        if (!disposing || _disposed)
             return;
 
+        _disposed = true;
         Stop();
 
         _dispatchQueue?.DispatchBarrierAsync(() =>
@@ -361,11 +395,8 @@ internal class CameraManager : IDisposable
 
                 _captureSession?.Dispose();
                 _videoDataOutput?.Dispose();
-                _captureInput?.Dispose();
-
                 _barcodeAnalyzer?.Dispose();
-                _captureDevice?.Dispose();
-                _rotationCoordinator?.Dispose();
+                ClearCamera();
                 _uITapGestureRecognizer?.Dispose();
                 _subjectAreaChangedNotificaion?.Dispose();
                 _dispatchQueue?.Dispose();

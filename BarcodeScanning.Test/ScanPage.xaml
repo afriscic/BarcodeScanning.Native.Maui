@@ -4,8 +4,7 @@
              xmlns:barcode="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
              x:Class="BarcodeScanning.Test.ScanPage"
              Shell.PresentationMode="ModalAnimated"
-             Title="Test"
-             Unloaded="ContentPage_Unloaded">
+             Title="Test">
 
     <AbsoluteLayout>
         <barcode:CameraView AbsoluteLayout.LayoutFlags="All"
