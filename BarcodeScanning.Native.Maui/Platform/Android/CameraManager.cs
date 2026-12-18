@@ -41,7 +41,6 @@ internal class CameraManager : IDisposable
 
     private ICameraInfo? _currentCameraInfo;
     private bool _disposed;
-    private int _previewVersion;
 
     private const int aimRadius = 25;
 
@@ -99,8 +98,6 @@ internal class CameraManager : IDisposable
 
         _barcodeView = new BarcodeView(_context);
         _barcodeView.AddView(_relativeLayout);
-
-        DeviceDisplay.Current.MainDisplayInfoChanged += MainDisplayInfoChangedAsync;
     }
 
     internal void Start()
@@ -108,7 +105,6 @@ internal class CameraManager : IDisposable
         if (!CanUseCamera)
             return;
 
-        _previewVersion++;
         var owner = _lifecycleOwner ?? Platform.CurrentActivity as ILifecycleOwner
             ?? throw new InvalidOperationException("CameraX requires an Android lifecycle owner.");
         _previewView?.Controller = null;
@@ -143,7 +139,6 @@ internal class CameraManager : IDisposable
 
     internal void Stop()
     {
-        _previewVersion++;
         _cameraController?.Unbind();
         
         _currentCameraInfo?.CameraState?.RemoveObserver(_cameraStateObserver);
@@ -264,20 +259,6 @@ internal class CameraManager : IDisposable
         _currentCameraInfo?.CameraState?.ObserveForever(_cameraStateObserver);
     }
 
-    private async void MainDisplayInfoChangedAsync(object? sender, DisplayInfoChangedEventArgs e)
-    {
-        if (!CanUseCamera || OpenedCameraState?.GetType() != CameraState.Type.Open)
-            return;
-
-        var version = ++_previewVersion;
-        _previewView?.Controller = null;
-        await Task.Delay(100);
-
-        // A stop, restart or newer rotation supersedes the pending refresh.
-        if (version == _previewVersion && CanUseCamera)
-            _previewView?.Controller = _cameraController;
-    }
-
     public void Dispose()
     {
         Dispose(true);
@@ -290,9 +271,8 @@ internal class CameraManager : IDisposable
             return;
 
         _disposed = true;
-        Stop();
 
-        DeviceDisplay.Current.MainDisplayInfoChanged -= MainDisplayInfoChangedAsync;
+        Stop();
         
         _cameraController?.ZoomState?.RemoveObserver(_cameraStateObserver);
         _currentCameraInfo?.CameraState?.RemoveObserver(_cameraStateObserver);

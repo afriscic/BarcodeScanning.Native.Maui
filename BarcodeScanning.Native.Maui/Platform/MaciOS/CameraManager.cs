@@ -106,8 +106,9 @@ internal class CameraManager : IDisposable
             _videoDataOutput?.SetSampleBufferDelegate(null, null);
             _videoDataOutput?.SetSampleBufferDelegate(_barcodeAnalyzer, _cameraQueue);
 
-            UpdateSymbologies();
             _captureSession?.StartRunning();
+
+            UpdateSymbologies();
             UpdateTorch();
             UpdateZoomFactor();
 
@@ -164,7 +165,6 @@ internal class CameraManager : IDisposable
             if (newDevice is null || _captureSession is null || _captureDevice == newDevice)
                 return;
 
-            // Only cache a camera after attaching its input, so a failed start can be retried.
             var input = AVCaptureDeviceInput.FromDevice(newDevice);
             if (input is null)
                 return;
@@ -194,8 +194,10 @@ internal class CameraManager : IDisposable
             }
 
             ClearCamera();
+
             _captureDevice = newDevice;
             _captureInput = input;
+
             if (OperatingSystem.IsIOSVersionAtLeast(17))
                 _rotationCoordinator = new AVCaptureDeviceRotationCoordinator(_captureDevice, _previewLayer);
 
@@ -396,7 +398,9 @@ internal class CameraManager : IDisposable
                 _captureSession?.Dispose();
                 _videoDataOutput?.Dispose();
                 _barcodeAnalyzer?.Dispose();
+
                 ClearCamera();
+                
                 _uITapGestureRecognizer?.Dispose();
                 _subjectAreaChangedNotificaion?.Dispose();
                 _dispatchQueue?.Dispose();
